@@ -8,7 +8,7 @@ import threading
 from .screen_monitor import ScreenRegion, ScreenMonitor
 from .automation_macro import AutomationMacro, Action, ActionType, MacroRecorder
 from .profile_manager import ProfileManager, AutomationProfile
-from .region_selector import select_region
+from .region_selector import select_region, capture_click_location
 
 
 class Automator:
@@ -127,8 +127,15 @@ class Automator:
         """Create a macro manually by entering actions"""
         macro = AutomationMacro(f"{name} Macro")
 
-        print("\nAdd actions to the macro (type 'done' when finished):")
-        print("Available actions: click, type, wait")
+        print("\n" + "="*60)
+        print("Add actions to the macro (type 'done' when finished)")
+        print("="*60)
+        print("Available actions:")
+        print("  • click - Click at a location (visual selection)")
+        print("  • type  - Type text")
+        print("  • wait  - Pause for a duration")
+        print("  • done  - Finish adding actions")
+        print("="*60)
 
         while True:
             action_type = input("\nAction type (click/type/wait/done): ").strip().lower()
@@ -137,26 +144,43 @@ class Automator:
                 break
 
             if action_type == "click":
-                x = int(input("X coordinate: "))
-                y = int(input("Y coordinate: "))
-                action = Action(ActionType.MOUSE_CLICK, x=x, y=y)
-                macro.add_action(action)
-                print(f"Added click at ({x}, {y})")
+                print("\nPreparing visual click capture...")
+                print("A full-screen overlay will appear.")
+                print("Simply click where you want the automation to click.")
+
+                coords = capture_click_location()
+
+                if coords:
+                    x, y = coords['x'], coords['y']
+                    action = Action(ActionType.MOUSE_CLICK, x=x, y=y)
+                    macro.add_action(action)
+                    print(f"\n✓ Added click at ({x}, {y})")
+                else:
+                    print("\n✗ Click capture cancelled")
 
             elif action_type == "type":
                 text = input("Text to type: ")
-                action = Action(ActionType.KEY_TYPE, text=text)
-                macro.add_action(action)
-                print(f"Added type action: '{text}'")
+                if text:
+                    action = Action(ActionType.KEY_TYPE, text=text)
+                    macro.add_action(action)
+                    print(f"✓ Added type action: '{text}'")
 
             elif action_type == "wait":
-                duration = float(input("Wait duration (seconds): "))
-                action = Action(ActionType.WAIT, duration=duration)
-                macro.add_action(action)
-                print(f"Added wait for {duration}s")
+                try:
+                    duration = float(input("Wait duration (seconds): "))
+                    action = Action(ActionType.WAIT, duration=duration)
+                    macro.add_action(action)
+                    print(f"✓ Added wait for {duration}s")
+                except ValueError:
+                    print("✗ Invalid duration - must be a number")
 
             else:
-                print("Unknown action type")
+                print("✗ Unknown action type. Use: click, type, wait, or done")
+
+        if len(macro.actions) == 0:
+            print("\n⚠️  Warning: No actions added to macro")
+        else:
+            print(f"\n✓ Macro created with {len(macro.actions)} action(s)")
 
         return macro
 

@@ -257,3 +257,65 @@ profile.macro = self.create_manual_macro(name)
 ✓ Macro recording crash - RESOLVED (feature disabled due to unfixable macOS limitations)
 
 **All issues resolved. Application is now stable and ready for use.**
+
+---
+
+### 7. Visual Click Capture for Actions (FIXED ✓)
+**Problem:** Users had to manually enter X/Y coordinates for click actions, which they wouldn't know without using external tools. This was terrible UX.
+
+**User Feedback:** "I think the way in which we are capturing the actions is flawed, you are asking the user to write the actions and write the coordinates, they wouldn't know the coordinates."
+
+**Solution:** Created visual click capture overlay that lets users simply click where they want actions to happen.
+
+**New Implementation:**
+
+1. **ClickCapture Class** (`src/region_selector.py` lines 246-362)
+   - Full-screen transparent overlay with clear instructions
+   - Single click captures coordinates
+   - Visual confirmation with crosshair and green checkmark
+   - Displays captured coordinates
+   - System sound (Tink.aiff) on capture
+   - ESC to cancel
+
+2. **capture_click_location() Function** (`src/region_selector.py` lines 365-388)
+   - Shows overlay with 2-second countdown
+   - Returns {x, y} dict or None if cancelled
+   - Properly quits Qt application after capture
+
+3. **Updated create_manual_macro()** (`src/main.py` lines 126-185)
+   - Imports and uses capture_click_location()
+   - Clear instructions: "Simply click where you want the automation to click"
+   - Better action type descriptions with bullet points
+   - Visual confirmation (✓/✗) for all actions
+   - Shows total action count when done
+   - Better error handling for invalid input
+
+**Workflow Now:**
+- User types: `click`
+- Overlay appears after 2-second countdown
+- User clicks anywhere on screen at target location
+- Coordinates captured automatically
+- No manual coordinate entry needed!
+
+**Files Modified:**
+- `src/region_selector.py` - Added ClickCapture class and capture_click_location()
+- `src/main.py` - Updated create_manual_macro() to use visual capture
+- `test_click_capture.py` - NEW: Test script for click capture
+
+**Impact:**
+- Dramatically improved UX - no more manual coordinate entry
+- Intuitive workflow that matches user expectations
+- Works exactly like professional automation tools
+- Faster action creation
+
+---
+
+## Current State (Updated)
+
+✓ Workflow clarity - DRAMATICALLY IMPROVED
+✓ Region selector hang - FIXED
+✓ Visual feedback - ADDED
+✓ Macro recording crash - RESOLVED (feature disabled)
+✓ Action creation - VISUAL CLICK CAPTURE (no manual coordinates!)
+
+**All major UX issues resolved. Application ready for real-world use.**

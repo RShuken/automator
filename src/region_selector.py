@@ -243,6 +243,151 @@ def select_region():
     return result
 
 
+class ClickCapture(QWidget):
+    """Full-screen overlay for capturing click coordinates"""
+
+    def __init__(self):
+        super().__init__()
+        self.clicked_point = None
+        self.confirmed = False
+        self.init_ui()
+
+    def init_ui(self):
+        """Initialize the UI"""
+        # Make window transparent and frameless
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+
+        # Set opacity
+        self.setWindowOpacity(0.7)
+
+        # Make fullscreen
+        screen = QApplication.primaryScreen().geometry()
+        self.setGeometry(screen)
+
+        # Ensure window is activated and raised
+        self.activateWindow()
+        self.raise_()
+
+    def mousePressEvent(self, event):
+        """Handle mouse press - capture click location"""
+        if event.button() == Qt.LeftButton:
+            self.clicked_point = event.pos()
+            self.confirmed = True
+            self.update()
+            # Show confirmation briefly then close
+            from PyQt5.QtCore import QTimer
+            import os
+            os.system('afplay /System/Library/Sounds/Tink.aiff &')
+            QTimer.singleShot(800, self._close_and_quit)
+
+    def keyPressEvent(self, event):
+        """Handle keyboard events"""
+        if event.key() == Qt.Key_Escape:
+            # Cancel
+            self.clicked_point = None
+            self.confirmed = False
+            self._close_and_quit()
+
+    def paintEvent(self, event):
+        """Draw the overlay with instructions"""
+        painter = QPainter(self)
+
+        # Draw semi-transparent overlay
+        painter.fillRect(self.rect(), QColor(0, 0, 0, 100))
+
+        if self.clicked_point and self.confirmed:
+            # Show confirmation
+            center_x = self.width() // 2
+            center_y = self.height() // 2
+
+            # Draw confirmation box
+            box_width = 400
+            box_height = 150
+            box_x = center_x - box_width // 2
+            box_y = center_y - box_height // 2
+
+            painter.fillRect(box_x, box_y, box_width, box_height, QColor(0, 200, 0, 240))
+            painter.setPen(QPen(QColor(255, 255, 255), 4, Qt.SolidLine))
+            painter.drawRect(box_x, box_y, box_width, box_height)
+
+            # Draw checkmark and text
+            font_large = QFont("Arial", 36, QFont.Bold)
+            painter.setFont(font_large)
+            painter.setPen(QColor(255, 255, 255))
+            painter.drawText(QRect(box_x, box_y + 30, box_width, 80), Qt.AlignCenter, "✓ CAPTURED!")
+
+            font_small = QFont("Arial", 16)
+            painter.setFont(font_small)
+            info_text = f"({self.clicked_point.x()}, {self.clicked_point.y()})"
+            painter.drawText(QRect(box_x, box_y + 100, box_width, 40), Qt.AlignCenter, info_text)
+
+            # Draw crosshair at clicked location
+            x, y = self.clicked_point.x(), self.clicked_point.y()
+            size = 30
+            painter.setPen(QPen(QColor(0, 255, 0), 3, Qt.SolidLine))
+            painter.drawLine(x - size, y, x + size, y)
+            painter.drawLine(x, y - size, x, y + size)
+            painter.setPen(QPen(QColor(255, 255, 255), 2, Qt.SolidLine))
+            painter.drawEllipse(x - 10, y - 10, 20, 20)
+        else:
+            # Draw instructions
+            painter.setPen(QColor(255, 255, 255))
+            font_title = QFont("Arial", 24, QFont.Bold)
+            painter.setFont(font_title)
+            painter.drawText(QRect(0, 30, self.width(), 60), Qt.AlignCenter, "CLICK LOCATION CAPTURE")
+
+            font_instructions = QFont("Arial", 18)
+            painter.setFont(font_instructions)
+            painter.drawText(QRect(0, 100, self.width(), 40), Qt.AlignCenter, "Click anywhere on the screen to set the click location")
+
+            font_small = QFont("Arial", 14)
+            painter.setFont(font_small)
+            painter.setPen(QColor(200, 200, 200))
+            painter.drawText(QRect(0, 150, self.width(), 30), Qt.AlignCenter, "Press ESC to cancel")
+
+    def _close_and_quit(self):
+        """Close window and quit application"""
+        self.close()
+        from PyQt5.QtWidgets import QApplication
+        QApplication.quit()
+
+    def get_coordinates(self):
+        """Get the clicked coordinates"""
+        if self.confirmed and self.clicked_point:
+            return {
+                'x': self.clicked_point.x(),
+                'y': self.clicked_point.y()
+            }
+        return None
+
+
+def capture_click_location():
+    """
+    Display click capture overlay and return coordinates
+    Returns: dict with x, y or None if cancelled
+    """
+    print("Click capture overlay will appear in 2 seconds...")
+    print("Click anywhere on the screen to set the action location.")
+    import time
+    time.sleep(2)
+
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication(sys.argv)
+        app.setQuitOnLastWindowClosed(True)
+
+    capture = ClickCapture()
+    capture.show()
+    capture.activateWindow()
+    capture.raise_()
+
+    app.exec_()
+
+    result = capture.get_coordinates()
+    return result
+
+
 if __name__ == "__main__":
     # Test the region selector
     result = select_region()
