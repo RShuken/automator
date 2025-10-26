@@ -239,12 +239,15 @@ class Automator:
 
         # Ask about visual snapshots
         print("\n" + "="*60)
-        print("Save visual comparison snapshots?")
-        print("Creates images showing CURRENT vs TARGET vs DIFFERENCE")
-        print("Saved to: monitoring_snapshots/")
-        print("⚠️  Creates many files - use for debugging only!")
+        print("Save visual comparison snapshot?")
+        print("Creates a live-updating image showing:")
+        print("  • CURRENT - What program sees right now")
+        print("  • TARGET - Your AFTER state")
+        print("  • DIFFERENCE - Red highlights differences")
+        print("Saved to: monitoring_snapshots/comparison_*.png")
+        print("(Old snapshot deleted, only keeps latest)")
         print("="*60)
-        snapshot_choice = input("Save snapshots? (y/n, default=n): ").strip().lower()
+        snapshot_choice = input("Save snapshot? (y/n, default=n): ").strip().lower()
         save_snapshots = snapshot_choice == 'y'
 
         # Ask about threshold
@@ -286,7 +289,8 @@ class Automator:
         if debug_mode:
             print("(Watching for similarity to reach threshold...)")
         if save_snapshots:
-            print("(Saving comparison images to monitoring_snapshots/)")
+            print("(Live snapshot: monitoring_snapshots/comparison_*.png)")
+            print("(Refreshes every 0.5 seconds - open in image viewer)")
         print()
 
         try:
