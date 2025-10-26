@@ -24,4 +24,5 @@ ENV/
 screenshots/
 profiles/
 previews/
+monitoring_snapshots/
 *.log

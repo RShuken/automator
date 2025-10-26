@@ -86,7 +86,7 @@ class ScreenRegion:
 
         return similarity
 
-    def check_for_change(self, threshold=0.95, debug=False):
+    def check_for_change(self, threshold=0.95, debug=False, save_snapshots=False, snapshot_dir="monitoring_snapshots"):
         """
         Check if screen has changed from initial to target state
         Returns True if target state is detected
@@ -101,9 +101,69 @@ class ScreenRegion:
 
         if debug:
             # Show real-time similarity
-            print(f"[{self.name}] Similarity to TARGET: {target_similarity*100:.1f}% (need {threshold*100:.0f}%)", end='\r')
+            print(f"[{self.name}] Similarity to TARGET: {target_similarity*100:.1f}% (need {threshold*100:.0f}%)", end='\r', flush=True)
+
+        # Save snapshots if requested
+        if save_snapshots:
+            import os
+            import time as time_module
+            os.makedirs(snapshot_dir, exist_ok=True)
+
+            timestamp = time_module.strftime('%Y%m%d_%H%M%S')
+
+            # Save current capture
+            current_path = os.path.join(snapshot_dir, f"current_{timestamp}.png")
+            Image.fromarray(current).save(current_path)
+
+            # Create a visual comparison (side by side)
+            self._create_comparison_image(current, self.target_image, target_similarity,
+                                         os.path.join(snapshot_dir, f"comparison_{timestamp}.png"))
 
         return target_similarity >= threshold
+
+    def _create_comparison_image(self, current, target, similarity, output_path):
+        """Create a side-by-side comparison image with diff highlight"""
+        import os
+
+        # Create side-by-side comparison
+        h, w = current.shape[:2]
+        comparison = np.zeros((h, w * 3 + 40, 3), dtype=np.uint8)
+
+        # Left: CURRENT
+        comparison[:h, :w] = current
+
+        # Middle: TARGET
+        comparison[:h, w+20:w*2+20] = target
+
+        # Right: DIFFERENCE (red shows differences)
+        diff = np.abs(current.astype(float) - target.astype(float))
+        diff_normalized = (diff / diff.max() * 255).astype(np.uint8) if diff.max() > 0 else diff.astype(np.uint8)
+        diff_colored = np.zeros_like(current)
+        diff_colored[:, :, 0] = diff_normalized[:, :, 0]  # Red channel shows difference
+        comparison[:h, w*2+40:] = diff_colored
+
+        # Add labels and similarity text
+        from PIL import Image, ImageDraw, ImageFont
+        img = Image.fromarray(comparison)
+        draw = ImageDraw.Draw(img)
+
+        # Try to use a font, fall back to default if not available
+        try:
+            font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 20)
+        except:
+            font = ImageFont.load_default()
+
+        # Labels
+        draw.text((10, 10), "CURRENT", fill=(0, 255, 0), font=font)
+        draw.text((w + 30, 10), "TARGET", fill=(255, 255, 0), font=font)
+        draw.text((w*2 + 50, 10), "DIFFERENCE", fill=(255, 0, 0), font=font)
+
+        # Similarity score
+        color = (0, 255, 0) if similarity >= 0.85 else (255, 165, 0) if similarity >= 0.75 else (255, 0, 0)
+        draw.text((10, h - 30), f"Similarity: {similarity*100:.1f}%", fill=color, font=font)
+
+        img.save(output_path)
+        return output_path
 
     def to_dict(self):
         """Convert region to dictionary for saving"""

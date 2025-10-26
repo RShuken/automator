@@ -237,6 +237,16 @@ class Automator:
         debug_choice = input("Enable debug mode? (y/n, default=n): ").strip().lower()
         debug_mode = debug_choice == 'y'
 
+        # Ask about visual snapshots
+        print("\n" + "="*60)
+        print("Save visual comparison snapshots?")
+        print("Creates images showing CURRENT vs TARGET vs DIFFERENCE")
+        print("Saved to: monitoring_snapshots/")
+        print("⚠️  Creates many files - use for debugging only!")
+        print("="*60)
+        snapshot_choice = input("Save snapshots? (y/n, default=n): ").strip().lower()
+        save_snapshots = snapshot_choice == 'y'
+
         # Ask about threshold
         print("\n" + "="*60)
         print("Current trigger threshold: 95% similarity")
@@ -253,6 +263,7 @@ class Automator:
             threshold = 0.95
 
         print(f"\n✓ Debug mode: {'ON' if debug_mode else 'OFF'}")
+        print(f"✓ Save snapshots: {'ON' if save_snapshots else 'OFF'}")
         print(f"✓ Trigger threshold: {threshold*100:.0f}%")
 
         # Set up monitoring
@@ -264,7 +275,7 @@ class Automator:
         self.running = True
         self.monitoring_thread = threading.Thread(
             target=self._monitor_loop,
-            args=(enabled_profiles, threshold, debug_mode)
+            args=(enabled_profiles, threshold, debug_mode, save_snapshots)
         )
         self.monitoring_thread.daemon = True
         self.monitoring_thread.start()
@@ -274,6 +285,9 @@ class Automator:
         print("="*60)
         if debug_mode:
             print("(Watching for similarity to reach threshold...)")
+        if save_snapshots:
+            print("(Saving comparison images to monitoring_snapshots/)")
+        print()
 
         try:
             while self.running:
@@ -284,15 +298,27 @@ class Automator:
             if self.monitoring_thread:
                 self.monitoring_thread.join()
 
-    def _monitor_loop(self, profiles, threshold=0.95, debug=False):
+    def _monitor_loop(self, profiles, threshold=0.95, debug=False, save_snapshots=False):
         """Main monitoring loop"""
+        print(f"🔍 Monitor loop started for {len(profiles)} profile(s)")
+        print(f"   Debug: {debug}, Snapshots: {save_snapshots}, Threshold: {threshold*100:.0f}%")
+
+        iteration = 0
         while self.running:
+            iteration += 1
             for profile in profiles:
                 if not profile.region or not profile.macro:
+                    if debug and iteration == 1:
+                        print(f"⚠️  Skipping profile '{profile.name}' - missing region or macro")
                     continue
 
+                # Verbose logging on first iteration
+                if iteration == 1 and debug:
+                    print(f"✓ Monitoring profile: {profile.name}")
+                    print(f"  Region: {profile.region.width}x{profile.region.height} at ({profile.region.x}, {profile.region.y})")
+
                 # Check if target state is detected
-                if profile.region.check_for_change(threshold=threshold, debug=debug):
+                if profile.region.check_for_change(threshold=threshold, debug=debug, save_snapshots=save_snapshots):
                     if debug:
                         print()  # New line after debug output
                     print(f"\n[{time.strftime('%H:%M:%S')}] 🎯 TRIGGER DETECTED: {profile.name}")
