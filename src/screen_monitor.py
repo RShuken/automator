@@ -86,7 +86,7 @@ class ScreenRegion:
 
         return similarity
 
-    def check_for_change(self, threshold=0.95):
+    def check_for_change(self, threshold=0.95, debug=False):
         """
         Check if screen has changed from initial to target state
         Returns True if target state is detected
@@ -98,6 +98,10 @@ class ScreenRegion:
 
         # Check if current state matches target state
         target_similarity = self.compare_images(current, self.target_image, threshold)
+
+        if debug:
+            # Show real-time similarity
+            print(f"[{self.name}] Similarity to TARGET: {target_similarity*100:.1f}% (need {threshold*100:.0f}%)", end='\r')
 
         return target_similarity >= threshold
 

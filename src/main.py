@@ -229,6 +229,32 @@ class Automator:
 
         print(f"\nStarting monitoring for {len(enabled_profiles)} profile(s)...")
 
+        # Ask about debug mode
+        print("\n" + "="*60)
+        print("Enable debug mode to see real-time similarity percentages?")
+        print("This helps diagnose why triggers aren't firing.")
+        print("="*60)
+        debug_choice = input("Enable debug mode? (y/n, default=n): ").strip().lower()
+        debug_mode = debug_choice == 'y'
+
+        # Ask about threshold
+        print("\n" + "="*60)
+        print("Current trigger threshold: 95% similarity")
+        print("If triggers aren't firing, you can lower this.")
+        print("  • 95% = Very strict (default)")
+        print("  • 85% = Moderate")
+        print("  • 75% = Relaxed")
+        print("="*60)
+        threshold_input = input("Enter threshold (75-95, default=95): ").strip()
+        try:
+            threshold = float(threshold_input) / 100.0 if threshold_input else 0.95
+            threshold = max(0.75, min(0.95, threshold))  # Clamp between 75-95%
+        except ValueError:
+            threshold = 0.95
+
+        print(f"\n✓ Debug mode: {'ON' if debug_mode else 'OFF'}")
+        print(f"✓ Trigger threshold: {threshold*100:.0f}%")
+
         # Set up monitoring
         for profile in enabled_profiles:
             if profile.region:
@@ -238,23 +264,27 @@ class Automator:
         self.running = True
         self.monitoring_thread = threading.Thread(
             target=self._monitor_loop,
-            args=(enabled_profiles,)
+            args=(enabled_profiles, threshold, debug_mode)
         )
         self.monitoring_thread.daemon = True
         self.monitoring_thread.start()
 
+        print("\n" + "="*60)
         print("Monitoring active. Press Ctrl+C to stop.")
+        print("="*60)
+        if debug_mode:
+            print("(Watching for similarity to reach threshold...)")
 
         try:
             while self.running:
                 time.sleep(1)
         except KeyboardInterrupt:
-            print("\nStopping monitoring...")
+            print("\n\nStopping monitoring...")
             self.running = False
             if self.monitoring_thread:
                 self.monitoring_thread.join()
 
-    def _monitor_loop(self, profiles):
+    def _monitor_loop(self, profiles, threshold=0.95, debug=False):
         """Main monitoring loop"""
         while self.running:
             for profile in profiles:
@@ -262,17 +292,22 @@ class Automator:
                     continue
 
                 # Check if target state is detected
-                if profile.region.check_for_change():
-                    print(f"\n[{time.strftime('%H:%M:%S')}] Trigger detected: {profile.name}")
+                if profile.region.check_for_change(threshold=threshold, debug=debug):
+                    if debug:
+                        print()  # New line after debug output
+                    print(f"\n[{time.strftime('%H:%M:%S')}] 🎯 TRIGGER DETECTED: {profile.name}")
 
                     # Execute the macro
                     try:
                         profile.macro.execute()
                     except Exception as e:
-                        print(f"Error executing macro: {e}")
+                        print(f"❌ Error executing macro: {e}")
 
                     # Reset to avoid repeated triggers
+                    print(f"⏸  Cooldown: 2 seconds...")
                     time.sleep(2)
+                    if debug:
+                        print("👀 Monitoring resumed...")
 
             time.sleep(0.5)  # Check every 0.5 seconds
 
