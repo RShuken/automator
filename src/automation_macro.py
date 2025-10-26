@@ -135,15 +135,18 @@ class MacroRecorder:
         self.start_time = time.time()
         print("Recording started...")
 
-        # Mouse listener
+        # Mouse listener - daemon thread so it doesn't block exit
         self.mouse_listener = mouse.Listener(
             on_click=self._on_click,
-            on_move=self._on_move
+            on_move=self._on_move,
+            daemon=True
         )
 
-        # Keyboard listener
+        # Keyboard listener - daemon thread so it doesn't block exit
         self.keyboard_listener = keyboard.Listener(
-            on_press=self._on_key_press
+            on_press=self._on_key_press,
+            daemon=True,
+            suppress=False  # Don't suppress keys - let them through to system
         )
 
         self.mouse_listener.start()
@@ -153,10 +156,20 @@ class MacroRecorder:
         """Stop recording"""
         self.recording = False
 
+        # Give listeners time to finish processing current events
+        time.sleep(0.1)
+
+        # Stop listeners without blocking
         if self.mouse_listener:
             self.mouse_listener.stop()
         if self.keyboard_listener:
             self.keyboard_listener.stop()
+
+        # Wait for threads to finish with timeout to prevent hanging
+        if self.mouse_listener:
+            self.mouse_listener.join(timeout=1.0)
+        if self.keyboard_listener:
+            self.keyboard_listener.join(timeout=1.0)
 
         print(f"Recording stopped. {len(self.actions)} actions recorded.")
         return self.actions

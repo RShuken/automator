@@ -23,4 +23,5 @@ ENV/
 # Project specific
 screenshots/
 profiles/
+previews/
 *.log

@@ -29,12 +29,40 @@ class ScreenRegion:
     def set_initial_state(self):
         """Set the initial state to watch for changes"""
         self.initial_image = self.capture()
-        print(f"Initial state captured for {self.name}")
+        # Save preview
+        import os
+        preview_dir = "previews"
+        os.makedirs(preview_dir, exist_ok=True)
+        preview_path = os.path.join(preview_dir, f"{self.name.replace(' ', '_')}_before.png")
+        Image.fromarray(self.initial_image).save(preview_path)
+        print(f"  📸 Saved preview: {preview_path}")
+        print(f"  📐 Region: {self.width}×{self.height} pixels at ({self.x}, {self.y})")
 
     def set_target_state(self):
         """Set the target state that triggers automation"""
         self.target_image = self.capture()
-        print(f"Target state captured for {self.name}")
+        # Save preview
+        import os
+        preview_dir = "previews"
+        os.makedirs(preview_dir, exist_ok=True)
+        preview_path = os.path.join(preview_dir, f"{self.name.replace(' ', '_')}_after.png")
+        Image.fromarray(self.target_image).save(preview_path)
+        print(f"  📸 Saved preview: {preview_path}")
+        print(f"  📐 Region: {self.width}×{self.height} pixels at ({self.x}, {self.y})")
+
+        # Calculate and show difference
+        if self.initial_image is not None and self.target_image is not None:
+            difference = np.mean(np.abs(self.initial_image.astype(float) - self.target_image.astype(float)))
+            similarity = 100 - (difference / 255 * 100)
+            print(f"\n  🔍 State Comparison:")
+            print(f"     Similarity: {similarity:.1f}%")
+            if similarity > 95:
+                print(f"     ⚠️  Warning: States are very similar - may not trigger reliably")
+                print(f"     Tip: Make a more obvious change between BEFORE and AFTER")
+            elif similarity < 50:
+                print(f"     ✓ Excellent: {100-similarity:.1f}% different (very reliable trigger)")
+            else:
+                print(f"     ✓ Good: Acceptable difference detected")
 
     def compare_images(self, img1, img2, threshold=0.95):
         """

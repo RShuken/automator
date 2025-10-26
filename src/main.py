@@ -23,6 +23,19 @@ class Automator:
     def create_new_profile(self):
         """Interactive profile creation"""
         print("\n=== Create New Automation Profile ===")
+        print("\nHow This Works:")
+        print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        print("This tool watches a region of your screen and automatically")
+        print("responds when it detects a visual change.")
+        print("")
+        print("Example: Auto-click 'OK' when a dialog appears")
+        print("  1. Select where the dialog appears")
+        print("  2. Show BEFORE: Screen without the dialog")
+        print("  3. Show AFTER: Screen with the dialog visible")
+        print("  4. Define what to do: Click the OK button")
+        print("  → Done! It will auto-click OK whenever that dialog appears")
+        print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        print("")
 
         # Get profile name
         name = input("Profile name: ").strip()
@@ -33,14 +46,20 @@ class Automator:
         profile = AutomationProfile(name=name)
 
         # Select screen region
-        print("\nSelect the screen region to monitor...")
-        print("(Draw a rectangle on your screen, press ESC to cancel)")
-        time.sleep(2)  # Give user time to read
+        print("\n=== Select Screen Region ===")
+        print("A selection overlay will appear.")
+        print("Instructions:")
+        print("  1. Click and drag to select a region")
+        print("  2. Press ENTER to confirm your selection")
+        print("  3. Press R to redraw if you made a mistake")
+        print("  4. Press ESC to cancel")
+        print("\nPreparing overlay in 3 seconds...")
+        time.sleep(3)  # Give user time to read
 
         region_coords = select_region()
 
         if not region_coords:
-            print("Region selection cancelled")
+            print("\nRegion selection cancelled")
             return
 
         profile.region = ScreenRegion(
@@ -51,28 +70,52 @@ class Automator:
             name=f"{name} Region"
         )
 
-        print(f"Region selected: {region_coords}")
+        print("\n" + "="*60)
+        print(f"✓ Region selected: {region_coords['width']}×{region_coords['height']} at ({region_coords['x']}, {region_coords['y']})")
+        print("="*60)
 
         # Capture initial state
-        input("\nPosition the window to the INITIAL state, then press Enter...")
+        print("\n" + "█"*60)
+        print("█" + " "*58 + "█")
+        print("█  STEP 2 OF 4: CAPTURE BEFORE STATE" + " "*22 + "█")
+        print("█" + " "*58 + "█")
+        print("█"*60)
+        print("Show what the selected region looks like BEFORE the change happens.")
+        print("")
+        print("Examples:")
+        print("  • If watching for a dialog: Show screen WITHOUT the dialog")
+        print("  • If watching for a button to enable: Show button DISABLED")
+        print("  • If watching for text to appear: Show EMPTY area")
+        print("")
+        input("Arrange your screen to show the BEFORE state, then press Enter...")
         profile.region.set_initial_state()
+        print("✓ BEFORE state captured")
 
         # Capture target state
-        input("Position the window to the TARGET state (when automation should trigger), then press Enter...")
+        print("\n=== Step 3 of 4: Capture AFTER State (Trigger) ===")
+        print("Show what the selected region looks like AFTER the change happens.")
+        print("This is the visual trigger that will start your automation.")
+        print("")
+        print("Examples:")
+        print("  • If watching for a dialog: Show screen WITH the dialog")
+        print("  • If watching for a button to enable: Show button ENABLED")
+        print("  • If watching for text to appear: Show text DISPLAYED")
+        print("")
+        input("Arrange your screen to show the AFTER state, then press Enter...")
         profile.region.set_target_state()
+        print("✓ AFTER state captured")
+        print("\n→ When the region changes from BEFORE to AFTER, automation will trigger")
 
         # Create macro
-        print("\n=== Create Automation Macro ===")
-        print("Choose an option:")
-        print("1. Create macro manually")
-        print("2. Record macro from actions")
+        print("\n=== Step 4 of 4: Define Actions ===")
+        print("You've taught the system WHEN to trigger (BEFORE → AFTER change).")
+        print("Now tell it WHAT TO DO when that happens.")
+        print("")
+        print("⚠️  Note: Macro recording is currently disabled due to macOS")
+        print("    security restrictions. Please create actions manually.")
+        print("")
 
-        choice = input("Enter choice (1 or 2): ").strip()
-
-        if choice == "2":
-            profile.macro = self.record_macro(name)
-        else:
-            profile.macro = self.create_manual_macro(name)
+        profile.macro = self.create_manual_macro(name)
 
         # Save profile
         self.profile_manager.add_profile(profile)
