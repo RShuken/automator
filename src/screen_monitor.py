@@ -131,6 +131,12 @@ class ScreenRegion:
         """Create a side-by-side comparison image with diff highlight"""
         import os
 
+        # Convert RGBA to RGB if needed
+        if current.shape[2] == 4:
+            current = current[:, :, :3]
+        if target.shape[2] == 4:
+            target = target[:, :, :3]
+
         # Create side-by-side comparison
         h, w = current.shape[:2]
         comparison = np.zeros((h, w * 3 + 40, 3), dtype=np.uint8)
