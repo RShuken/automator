@@ -1,21 +1,28 @@
-# Monitoring Demo - See It Work!
+# Interactive Automation Demo - See It Work!
 
-This is a **complete, self-contained demo** that shows you the monitoring and automation working end-to-end.
+This is a **complete, self-contained demo** that shows you the monitoring and automation performing REAL actions.
 
 ## What This Demo Does
 
-1. **Creates a test window** with a button that changes colors
-   - BEFORE state: RED box saying "STATE: BEFORE"
-   - AFTER state: GREEN box saying "STATE: AFTER"
+1. **Creates a test window** with interactive elements:
+   - State indicator (RED/GREEN trigger area)
+   - Clickable button with counter
+   - Text input field
+   - Number counter
 
-2. **Automatically captures both states** so you don't have to
+2. **Lets YOU choose** which action to automate:
+   - Option 1: Click the button automatically
+   - Option 2: Type text in the field automatically
+   - Option 3: Increment the counter automatically
 
-3. **Starts monitoring** and shows you:
+3. **Automatically captures** BEFORE/AFTER states
+
+4. **Starts monitoring** and shows you:
    - Real-time similarity percentages in terminal
    - Visual comparison images (CURRENT vs TARGET vs DIFF)
-   - Automatic trigger when you click the button
+   - The automation ACTUALLY PERFORMING the chosen action!
 
-4. **Demonstrates the trigger firing** when state changes from BEFORE to AFTER
+5. **Demonstrates real automation** - watch the button click itself, text appear automatically, or counter increment on its own!
 
 ## How to Run
 
@@ -30,64 +37,69 @@ python demo_monitoring.py
 ### Terminal Output:
 ```
 ======================================================================
-               MONITORING DEMO - STEP BY STEP
+          INTERACTIVE AUTOMATION DEMO
 ======================================================================
 
 This demo will:
-  1. Show you a test window with BEFORE/AFTER states
-  2. Walk you through capturing both states
-  3. Create a test automation
-  4. Start monitoring and show it working!
+  1. Show you a window with interactive elements
+  2. Let you choose which action to automate
+  3. Capture BEFORE/AFTER states automatically
+  4. Start monitoring and PERFORM the automation!
 
 Press Enter to start...
 
 ======================================================================
-STEP 1: Creating demo window...
-======================================================================
-✓ Demo window opened!
-  You should see a window with a RED box saying 'STATE: BEFORE'
-
-Position the window where you want it, then press Enter...
-
-[... steps continue ...]
-
-======================================================================
-MONITORING ACTIVE!
+STEP 2: Choose what action to automate...
 ======================================================================
 
-Now click the 'Click to Change State' button in the demo window
-to toggle to AFTER state (GREEN) and watch the automation trigger!
+When the state changes from RED→GREEN, the automation will:
 
-Snapshot saved to: monitoring_snapshots/comparison_*.png
-You can open this image to see the visual comparison!
+Available actions:
+  1. Click the 'Click Me!' button
+  2. Type 'Hello from automation!' in the text field
+  3. Increment the counter by 1
 
-Press Ctrl+C to stop monitoring
-======================================================================
+Enter your choice (1-3): 1
 
-[Demo Region] Similarity to TARGET: 32.5% (need 85%)
+✓ You chose: Click the 'Click Me!' button
 
-[... click the button in the window ...]
-
-🎯 ====================================================================
-🎯  AUTOMATION TRIGGERED!
-🎯 ====================================================================
-
-  Similarity: 91.2%
-  State change detected: BEFORE → AFTER
-  Trigger count: 1
-
-  ✓ In a real automation, your actions would execute here!
-    (clicks, typing, etc.)
+[... automatic setup continues ...]
 
 ======================================================================
+🚀 MONITORING ACTIVE - AUTOMATION READY!
+======================================================================
 
-👀 Monitoring resumed...
+Now watch closely:
+  1. Click the 'Click to Trigger Automation' button (turns GREEN)
+  2. Watch the automation perform: Click the 'Click Me!' button
+  3. Click again to toggle back to RED, then GREEN again
+  4. Each time you go to GREEN, automation fires!
+
+[Demo Region] Similarity to TARGET: 24.7% (need 85%)
+
+[... you click the blue button ...]
+
+🎯 ==================================================================
+🎯  AUTOMATION TRIGGERED - PERFORMING ACTION!
+🎯 ==================================================================
+
+  Similarity: 89.3%
+  Action: Click the 'Click Me!' button
+
+  ✓ Action completed! (Trigger #1)
+
+[... the green button clicks itself and counter increments! ...]
 ```
 
 ### Demo Window:
-- You'll see a window with a big colored box
-- Click the button to toggle between RED (BEFORE) and GREEN (AFTER)
-- Each time you toggle to GREEN, the automation triggers!
+You'll see a window with:
+- **RED/GREEN indicator box** (trigger area)
+- **Blue "Click to Trigger Automation" button** (turns state RED→GREEN)
+- **Green "Click Me!" button** - Automation can click this!
+- **Text field** - Automation can type here!
+- **Counter** - Automation can increment this!
+
+Watch the automation ACTUALLY perform actions on these elements!
 
 ### Visual Snapshot:
 - While monitoring, open: `monitoring_snapshots/comparison_*.png`
