@@ -25,4 +25,5 @@ screenshots/
 profiles/
 previews/
 monitoring_snapshots/
+diagnosis/
 *.log
