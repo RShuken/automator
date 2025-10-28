@@ -11,7 +11,10 @@ import cv2
 class ScreenRegion:
     """Represents a region of the screen to monitor"""
 
-    def __init__(self, x, y, width, height, name="Region"):
+    def __init__(self, x, y, width, height, name="Region",
+                 window_app=None, window_title=None, window_id=None,
+                 relative_x=None, relative_y=None):
+        # Absolute screen coordinates (for backward compatibility)
         self.x = x
         self.y = y
         self.width = width
@@ -20,11 +23,45 @@ class ScreenRegion:
         self.initial_image = None
         self.target_image = None
 
+        # Window tracking (optional)
+        self.window_app = window_app  # App name (e.g., "Safari")
+        self.window_title = window_title  # Window title
+        self.window_id = window_id  # Window ID for faster lookup
+        self.relative_x = relative_x  # X offset from window's top-left
+        self.relative_y = relative_y  # Y offset from window's top-left
+
+        # Track if this region uses window tracking
+        self.is_window_relative = (window_app is not None)
+
     def capture(self):
         """Capture the current state of this region"""
+        # If window tracking is enabled, update position first
+        if self.is_window_relative:
+            self._update_position_from_window()
+
         bbox = (self.x, self.y, self.x + self.width, self.y + self.height)
         screenshot = ImageGrab.grab(bbox=bbox)
         return np.array(screenshot)
+
+    def _update_position_from_window(self):
+        """Update absolute coordinates based on current window position"""
+        from .window_tracker import WindowTracker
+
+        tracker = WindowTracker()
+        window_pos = tracker.get_window_position(
+            self.window_app,
+            self.window_title,
+            fallback_id=self.window_id
+        )
+
+        if window_pos:
+            window_x, window_y, window_width, window_height = window_pos
+            # Calculate absolute coordinates from window position + relative offset
+            self.x = window_x + self.relative_x
+            self.y = window_y + self.relative_y
+        else:
+            # Window not found - warn but continue with last known position
+            print(f"⚠️  Warning: Cannot find window '{self.window_app}' - using last known position")
 
     def set_initial_state(self):
         """Set the initial state to watch for changes"""
@@ -197,6 +234,14 @@ class ScreenRegion:
             'height': self.height
         }
 
+        # Save window tracking info if available
+        if self.is_window_relative:
+            data['window_app'] = self.window_app
+            data['window_title'] = self.window_title
+            data['window_id'] = self.window_id
+            data['relative_x'] = self.relative_x
+            data['relative_y'] = self.relative_y
+
         # Save image paths if images exist
         if self.initial_image is not None:
             data['initial_image_path'] = f"previews/{self.name.replace(' ', '_')}_before.png"
@@ -213,7 +258,12 @@ class ScreenRegion:
             y=data['y'],
             width=data['width'],
             height=data['height'],
-            name=data['name']
+            name=data['name'],
+            window_app=data.get('window_app'),
+            window_title=data.get('window_title'),
+            window_id=data.get('window_id'),
+            relative_x=data.get('relative_x'),
+            relative_y=data.get('relative_y')
         )
 
         # Load images if paths are provided
