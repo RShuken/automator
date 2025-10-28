@@ -137,6 +137,12 @@ class Automator:
             relative_x = region_coords['x'] - window_info.x
             relative_y = region_coords['y'] - window_info.y
 
+            # Calculate percentage-based coordinates for scaling when window resizes
+            relative_x_percent = relative_x / window_info.width
+            relative_y_percent = relative_y / window_info.height
+            relative_width_percent = region_coords['width'] / window_info.width
+            relative_height_percent = region_coords['height'] / window_info.height
+
             profile.region = ScreenRegion(
                 x=region_coords['x'],
                 y=region_coords['y'],
@@ -147,13 +153,22 @@ class Automator:
                 window_title=window_info.window_title,
                 window_id=window_info.window_id,
                 relative_x=relative_x,
-                relative_y=relative_y
+                relative_y=relative_y,
+                relative_x_percent=relative_x_percent,
+                relative_y_percent=relative_y_percent,
+                relative_width_percent=relative_width_percent,
+                relative_height_percent=relative_height_percent,
+                original_window_width=window_info.width,
+                original_window_height=window_info.height
             )
 
             print("\n" + "="*60)
             print(f"✓ Region selected: {region_coords['width']}×{region_coords['height']} at ({region_coords['x']}, {region_coords['y']})")
             print(f"✓ Tracking window: {window_info.app_name}")
             print(f"  Relative position: ({relative_x}, {relative_y}) from window's top-left")
+            print(f"  Proportional tracking: {relative_x_percent*100:.1f}% from left, {relative_y_percent*100:.1f}% from top")
+            print(f"  Region size: {relative_width_percent*100:.1f}% × {relative_height_percent*100:.1f}% of window")
+            print("  → Region will scale automatically if window resizes")
             print("="*60)
         else:
             # Create without window tracking (fixed screen position)

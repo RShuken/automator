@@ -13,7 +13,10 @@ class ScreenRegion:
 
     def __init__(self, x, y, width, height, name="Region",
                  window_app=None, window_title=None, window_id=None,
-                 relative_x=None, relative_y=None):
+                 relative_x=None, relative_y=None,
+                 relative_x_percent=None, relative_y_percent=None,
+                 relative_width_percent=None, relative_height_percent=None,
+                 original_window_width=None, original_window_height=None):
         # Absolute screen coordinates (for backward compatibility)
         self.x = x
         self.y = y
@@ -27,8 +30,20 @@ class ScreenRegion:
         self.window_app = window_app  # App name (e.g., "Safari")
         self.window_title = window_title  # Window title
         self.window_id = window_id  # Window ID for faster lookup
-        self.relative_x = relative_x  # X offset from window's top-left
-        self.relative_y = relative_y  # Y offset from window's top-left
+
+        # Position tracking (pixels and percentages)
+        self.relative_x = relative_x  # X offset from window's top-left (pixels)
+        self.relative_y = relative_y  # Y offset from window's top-left (pixels)
+        self.relative_x_percent = relative_x_percent  # X as percentage of window width
+        self.relative_y_percent = relative_y_percent  # Y as percentage of window height
+
+        # Size tracking (percentages for scaling)
+        self.relative_width_percent = relative_width_percent  # Region width as % of window width
+        self.relative_height_percent = relative_height_percent  # Region height as % of window height
+
+        # Original window dimensions (to detect resizing)
+        self.original_window_width = original_window_width
+        self.original_window_height = original_window_height
 
         # Track if this region uses window tracking
         self.is_window_relative = (window_app is not None)
@@ -44,7 +59,7 @@ class ScreenRegion:
         return np.array(screenshot)
 
     def _update_position_from_window(self):
-        """Update absolute coordinates based on current window position"""
+        """Update absolute coordinates and size based on current window position and scale"""
         from .window_tracker import WindowTracker
 
         tracker = WindowTracker()
@@ -56,9 +71,34 @@ class ScreenRegion:
 
         if window_pos:
             window_x, window_y, window_width, window_height = window_pos
-            # Calculate absolute coordinates from window position + relative offset
-            self.x = window_x + self.relative_x
-            self.y = window_y + self.relative_y
+
+            # Check if window has been resized
+            window_resized = (
+                self.original_window_width and self.original_window_height and
+                (window_width != self.original_window_width or
+                 window_height != self.original_window_height)
+            )
+
+            if window_resized and self.relative_x_percent is not None:
+                # Window resized - use percentage-based scaling
+                # This handles moving between monitors with different resolutions
+                old_width, old_height = self.width, self.height
+                self.x = window_x + int(window_width * self.relative_x_percent)
+                self.y = window_y + int(window_height * self.relative_y_percent)
+                self.width = int(window_width * self.relative_width_percent)
+                self.height = int(window_height * self.relative_height_percent)
+
+                # Log the scaling (only print once per resize)
+                if not hasattr(self, '_last_scaled_size') or self._last_scaled_size != (window_width, window_height):
+                    print(f"\n📐 Window resized! Scaling region proportionally:")
+                    print(f"   Window: {self.original_window_width}x{self.original_window_height} → {window_width}x{window_height}")
+                    print(f"   Region: {old_width}x{old_height} → {self.width}x{self.height}")
+                    self._last_scaled_size = (window_width, window_height)
+            else:
+                # Window same size or no percentage data - use pixel offsets
+                self.x = window_x + self.relative_x
+                self.y = window_y + self.relative_y
+                # Keep original region size
         else:
             # Window not found - warn but continue with last known position
             print(f"⚠️  Warning: Cannot find window '{self.window_app}' - using last known position")
@@ -242,6 +282,15 @@ class ScreenRegion:
             data['relative_x'] = self.relative_x
             data['relative_y'] = self.relative_y
 
+            # Save percentage-based tracking for scaling
+            if self.relative_x_percent is not None:
+                data['relative_x_percent'] = self.relative_x_percent
+                data['relative_y_percent'] = self.relative_y_percent
+                data['relative_width_percent'] = self.relative_width_percent
+                data['relative_height_percent'] = self.relative_height_percent
+                data['original_window_width'] = self.original_window_width
+                data['original_window_height'] = self.original_window_height
+
         # Save image paths if images exist
         if self.initial_image is not None:
             data['initial_image_path'] = f"previews/{self.name.replace(' ', '_')}_before.png"
@@ -263,7 +312,13 @@ class ScreenRegion:
             window_title=data.get('window_title'),
             window_id=data.get('window_id'),
             relative_x=data.get('relative_x'),
-            relative_y=data.get('relative_y')
+            relative_y=data.get('relative_y'),
+            relative_x_percent=data.get('relative_x_percent'),
+            relative_y_percent=data.get('relative_y_percent'),
+            relative_width_percent=data.get('relative_width_percent'),
+            relative_height_percent=data.get('relative_height_percent'),
+            original_window_width=data.get('original_window_width'),
+            original_window_height=data.get('original_window_height')
         )
 
         # Load images if paths are provided
