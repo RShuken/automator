@@ -227,7 +227,31 @@ class Automator:
             print("No enabled profiles found")
             return
 
-        print(f"\nStarting monitoring for {len(enabled_profiles)} profile(s)...")
+        # Let user select which profile to monitor
+        print(f"\nFound {len(enabled_profiles)} profile(s)")
+        print()
+        print("Available profiles:")
+        for i, profile in enumerate(enabled_profiles, 1):
+            print(f"  {i}. {profile.name}")
+        print()
+
+        if len(enabled_profiles) == 1:
+            selected_profile = enabled_profiles[0]
+            print(f"Auto-selected: {selected_profile.name}")
+        else:
+            while True:
+                choice = input(f"Select profile to monitor (1-{len(enabled_profiles)}): ").strip()
+                try:
+                    idx = int(choice) - 1
+                    if 0 <= idx < len(enabled_profiles):
+                        selected_profile = enabled_profiles[idx]
+                        break
+                except ValueError:
+                    pass
+                print("Invalid choice. Try again.")
+
+        print(f"\nStarting monitoring for: {selected_profile.name}")
+        enabled_profiles = [selected_profile]  # Monitor only the selected one
 
         # Ask about debug mode
         print("\n" + "="*60)
@@ -306,26 +330,48 @@ class Automator:
         """Main monitoring loop"""
         print(f"🔍 Monitor loop started for {len(profiles)} profile(s)")
         print(f"   Debug: {debug}, Snapshots: {save_snapshots}, Threshold: {threshold*100:.0f}%")
+        print()
 
         iteration = 0
         while self.running:
             iteration += 1
             for profile in profiles:
                 if not profile.region or not profile.macro:
-                    if debug and iteration == 1:
+                    if iteration == 1:
                         print(f"⚠️  Skipping profile '{profile.name}' - missing region or macro")
                     continue
 
                 # Verbose logging on first iteration
-                if iteration == 1 and debug:
+                if iteration == 1:
                     print(f"✓ Monitoring profile: {profile.name}")
                     print(f"  Region: {profile.region.width}x{profile.region.height} at ({profile.region.x}, {profile.region.y})")
+                    print()
+                    print("Starting monitoring checks (every 0.5 seconds)...")
+                    print("-" * 60)
+
+                # ALWAYS capture current state and compare
+                current = profile.region.capture()
+                similarity = profile.region.compare_images(current, profile.region.target_image)
+
+                # ALWAYS show comparison result (not just in debug mode)
+                timestamp = time.strftime('%H:%M:%S')
+                status = "✓ MATCH!" if similarity >= threshold else "  checking"
+                print(f"[{timestamp}] Similarity: {similarity*100:5.1f}% (need {threshold*100:.0f}%) {status}", flush=True)
+
+                # Save snapshots if requested
+                if save_snapshots:
+                    profile.region.check_for_change(threshold=threshold, debug=False, save_snapshots=True)
 
                 # Check if target state is detected
-                if profile.region.check_for_change(threshold=threshold, debug=debug, save_snapshots=save_snapshots):
-                    if debug:
-                        print()  # New line after debug output
-                    print(f"\n[{time.strftime('%H:%M:%S')}] 🎯 TRIGGER DETECTED: {profile.name}")
+                if similarity >= threshold:
+                    print()
+                    print("=" * 60)
+                    print(f"🎯 TRIGGER DETECTED: {profile.name}")
+                    print("=" * 60)
+                    print(f"  Time: {timestamp}")
+                    print(f"  Similarity: {similarity*100:.1f}%")
+                    print(f"  Threshold: {threshold*100:.0f}%")
+                    print()
 
                     # Execute the macro
                     try:
@@ -334,10 +380,11 @@ class Automator:
                         print(f"❌ Error executing macro: {e}")
 
                     # Reset to avoid repeated triggers
-                    print(f"⏸  Cooldown: 2 seconds...")
+                    print()
+                    print("⏸  Cooldown: 2 seconds to avoid re-triggering...")
                     time.sleep(2)
-                    if debug:
-                        print("👀 Monitoring resumed...")
+                    print("👀 Monitoring resumed...")
+                    print("-" * 60)
 
             time.sleep(0.5)  # Check every 0.5 seconds
 

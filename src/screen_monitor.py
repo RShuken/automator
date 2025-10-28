@@ -112,13 +112,18 @@ class ScreenRegion:
 
             # Delete old snapshots to keep only the latest
             old_comparisons = glob.glob(os.path.join(snapshot_dir, "comparison_*.png"))
-            for old_file in old_comparisons:
+            old_currents = glob.glob(os.path.join(snapshot_dir, "current_*.png"))
+            for old_file in old_comparisons + old_currents:
                 try:
                     os.remove(old_file)
                 except:
                     pass  # Ignore errors if file is in use
 
             timestamp = time_module.strftime('%Y%m%d_%H%M%S')
+
+            # Save current capture
+            current_path = os.path.join(snapshot_dir, f"current_{timestamp}.png")
+            Image.fromarray(current).save(current_path)
 
             # Create a visual comparison (side by side)
             # This replaces the old one since we deleted above
