@@ -45,6 +45,39 @@ class Automator:
 
         profile = AutomationProfile(name=name)
 
+        # Ask about window tracking FIRST
+        print("\n" + "="*60)
+        print("🪟 WINDOW TRACKING")
+        print("="*60)
+        print("Do you want this automation to track a specific window?")
+        print()
+        print("With window tracking:")
+        print("  ✓ Region follows window when moved")
+        print("  ✓ Works if window dragged to different monitor")
+        print("  ✓ Works if window position changes")
+        print()
+        print("Without window tracking:")
+        print("  • Region stays at fixed screen position")
+        print("  • Window must stay in exact same place")
+        print()
+        track_choice = input("Enable window tracking? (y/n, default=n): ").strip().lower()
+        use_window_tracking = track_choice == 'y'
+
+        window_info = None
+        if use_window_tracking:
+            # Let user select which window to track
+            from .window_tracker import select_window_interactively
+            window_info = select_window_interactively()
+
+            if not window_info:
+                print("\n✓ Window tracking cancelled - using fixed screen position")
+                use_window_tracking = False
+            else:
+                print("Now select the region INSIDE this window that you want to monitor.")
+                print(f"Make sure the '{window_info.app_name}' window is visible!")
+                print()
+                input("Press Enter when ready to select region...")
+
         # Select screen region
         print("\n=== Select Screen Region ===")
         print("A selection overlay will appear.")
@@ -53,6 +86,8 @@ class Automator:
         print("  2. Press ENTER to confirm your selection")
         print("  3. Press R to redraw if you made a mistake")
         print("  4. Press ESC to cancel")
+        if use_window_tracking and window_info:
+            print(f"\n⚠️  Select region inside '{window_info.app_name}' window!")
         print("\nPreparing overlay in 3 seconds...")
         time.sleep(3)  # Give user time to read
 
@@ -62,38 +97,42 @@ class Automator:
             print("\nRegion selection cancelled")
             return
 
-        # Detect window at selected region
-        from .window_tracker import detect_window_at_region
-        window_info = detect_window_at_region(
-            region_coords['x'],
-            region_coords['y'],
-            region_coords['width'],
-            region_coords['height']
-        )
-
-        # Ask user if they want window tracking
-        use_window_tracking = False
-        if window_info:
-            print()
-            print("=" * 60)
-            print("🪟 Window Tracking Available!")
-            print("=" * 60)
-            print("The selected region is inside a window. Enable window tracking?")
-            print()
-            print("Benefits:")
-            print("  ✓ Region moves with the window")
-            print("  ✓ Works if window is dragged to different screen")
-            print("  ✓ Works if window is moved around")
-            print()
-            print("Without tracking:")
-            print("  • Region stays at fixed screen position")
-            print("  • If window moves, automation breaks")
-            print()
-            choice = input("Enable window tracking? (y/n, default=y): ").strip().lower()
-            use_window_tracking = choice != 'n'  # Default to yes
-
         # Create region with or without window tracking
         if use_window_tracking and window_info:
+            # Refresh window position (it might have moved)
+            from .window_tracker import WindowTracker
+            tracker = WindowTracker()
+            current_window = tracker.find_window_by_id(window_info.window_id)
+
+            if not current_window:
+                print("\n⚠️  Warning: Could not find window, trying by name...")
+                current_window = tracker.find_window_by_app_and_title(
+                    window_info.app_name,
+                    window_info.window_title
+                )
+
+            if current_window:
+                window_info = current_window  # Use current position
+
+            # Verify region is inside the window
+            region_center_x = region_coords['x'] + region_coords['width'] // 2
+            region_center_y = region_coords['y'] + region_coords['height'] // 2
+
+            is_inside = (
+                window_info.x <= region_center_x <= window_info.x + window_info.width and
+                window_info.y <= region_center_y <= window_info.y + window_info.height
+            )
+
+            if not is_inside:
+                print("\n⚠️  WARNING: Selected region is NOT inside the chosen window!")
+                print(f"Window: ({window_info.x}, {window_info.y}) - ({window_info.x + window_info.width}, {window_info.y + window_info.height})")
+                print(f"Region center: ({region_center_x}, {region_center_y})")
+                print()
+                cont = input("Continue anyway? (y/n): ").strip().lower()
+                if cont != 'y':
+                    print("Cancelled. Please try again and select region inside the window.")
+                    return
+
             # Calculate relative coordinates (offset from window's top-left)
             relative_x = region_coords['x'] - window_info.x
             relative_y = region_coords['y'] - window_info.y
@@ -110,7 +149,12 @@ class Automator:
                 relative_x=relative_x,
                 relative_y=relative_y
             )
-            print(f"\n✓ Window tracking enabled for: {window_info.app_name}")
+
+            print("\n" + "="*60)
+            print(f"✓ Region selected: {region_coords['width']}×{region_coords['height']} at ({region_coords['x']}, {region_coords['y']})")
+            print(f"✓ Tracking window: {window_info.app_name}")
+            print(f"  Relative position: ({relative_x}, {relative_y}) from window's top-left")
+            print("="*60)
         else:
             # Create without window tracking (fixed screen position)
             profile.region = ScreenRegion(
@@ -120,15 +164,11 @@ class Automator:
                 height=region_coords['height'],
                 name=f"{name} Region"
             )
-            if window_info:
-                print("\n✓ Window tracking disabled - using fixed screen position")
 
-        print("\n" + "="*60)
-        print(f"✓ Region selected: {region_coords['width']}×{region_coords['height']} at ({region_coords['x']}, {region_coords['y']})")
-        if use_window_tracking and window_info:
-            print(f"✓ Tracking window: {window_info.app_name}")
-            print(f"  Relative position: ({relative_x}, {relative_y}) from window's top-left")
-        print("="*60)
+            print("\n" + "="*60)
+            print(f"✓ Region selected: {region_coords['width']}×{region_coords['height']} at ({region_coords['x']}, {region_coords['y']})")
+            print("✓ Using fixed screen position (no window tracking)")
+            print("="*60)
 
         # Capture initial state
         print("\n" + "█"*60)

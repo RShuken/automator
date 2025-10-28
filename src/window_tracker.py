@@ -194,3 +194,103 @@ def detect_window_at_region(x: int, y: int, width: int, height: int) -> Optional
         print(f"   Size: {window.width}x{window.height}")
 
     return window
+
+
+def select_window_interactively() -> Optional[WindowInfo]:
+    """
+    Show list of windows and let user select one to track
+    Returns: WindowInfo or None if cancelled
+    """
+    tracker = WindowTracker()
+    windows = tracker.get_all_windows()
+
+    if not windows:
+        print("\n❌ No windows detected!")
+        print("Make sure you have some application windows open.")
+        return None
+
+    # Group windows by application
+    apps = {}
+    for window in windows:
+        app = window.app_name
+        if app not in apps:
+            apps[app] = []
+        apps[app].append(window)
+
+    # Filter out system apps and apps with no meaningful windows
+    system_apps = ["Window Server", "Control Center", "Hidden Bar", "Dock", "SystemUIServer"]
+    apps = {app: wins for app, wins in apps.items() if app not in system_apps}
+
+    if not apps:
+        print("\n❌ No trackable windows found!")
+        return None
+
+    print("\n" + "="*70)
+    print("SELECT WINDOW TO TRACK")
+    print("="*70)
+    print("Choose which application window you want to monitor:")
+    print()
+
+    # Show simplified list of applications
+    app_list = sorted(apps.keys())
+    for i, app in enumerate(app_list, 1):
+        window_count = len(apps[app])
+        sample_window = apps[app][0]
+        print(f"{i}. {app}")
+        if sample_window.window_title and sample_window.window_title != app:
+            print(f"   Title: {sample_window.window_title[:60]}")
+        if window_count > 1:
+            print(f"   ({window_count} windows)")
+        print()
+
+    print(f"{len(app_list) + 1}. Cancel (no window tracking)")
+    print()
+
+    # Get user choice
+    while True:
+        choice = input(f"Select window (1-{len(app_list) + 1}): ").strip()
+        try:
+            idx = int(choice)
+            if idx == len(app_list) + 1:
+                return None  # User cancelled
+            if 1 <= idx <= len(app_list):
+                selected_app = app_list[idx - 1]
+                selected_windows = apps[selected_app]
+
+                # If multiple windows for this app, let user choose
+                if len(selected_windows) > 1:
+                    print()
+                    print(f"Multiple {selected_app} windows found:")
+                    for i, win in enumerate(selected_windows, 1):
+                        print(f"  {i}. {win.window_title or '(Untitled)'}")
+                        print(f"     Position: ({win.x}, {win.y}), Size: {win.width}x{win.height}")
+                        print()
+
+                    win_choice = input(f"Select which window (1-{len(selected_windows)}): ").strip()
+                    win_idx = int(win_choice)
+                    if 1 <= win_idx <= len(selected_windows):
+                        selected_window = selected_windows[win_idx - 1]
+                    else:
+                        print("Invalid choice. Try again.")
+                        continue
+                else:
+                    selected_window = selected_windows[0]
+
+                # Confirm selection
+                print()
+                print("="*70)
+                print(f"✓ Selected: {selected_window.app_name}")
+                if selected_window.window_title:
+                    print(f"  Title: {selected_window.window_title}")
+                print(f"  Position: ({selected_window.x}, {selected_window.y})")
+                print(f"  Size: {selected_window.width}x{selected_window.height}")
+                print("="*70)
+                print()
+
+                return selected_window
+
+        except (ValueError, IndexError):
+            pass
+
+        print("Invalid choice. Try again.")
+        print()
