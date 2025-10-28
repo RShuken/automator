@@ -5,10 +5,12 @@ A macOS screen monitoring and automation tool that watches for visual changes an
 ## Features
 
 - **Visual Screen Monitoring**: Select regions of your screen to monitor for changes
+- **Window Tracking** 🆕: Regions follow windows as they move (works across monitors!)
 - **Change Detection**: Uses image comparison to detect when screen state changes from initial to target state
-- **Automation Macros**: Record or manually create sequences of mouse clicks, keyboard input, and waits
+- **Automation Macros**: Visually select click coordinates and create action sequences
 - **Multiple Profiles**: Save and manage multiple automation profiles
 - **Background Monitoring**: Runs continuously in the background checking for trigger conditions
+- **Real-time Debug**: See live similarity percentages and visual comparison images
 
 ## Installation
 
@@ -38,10 +40,13 @@ python -m src.main
 1. Choose "Create new automation profile" from the main menu
 2. Enter a name for your profile
 3. Select the screen region to monitor (draw a rectangle)
-4. Capture the initial state (position window as starting state)
-5. Capture the target state (position window as trigger state)
-6. Create a macro (manually enter actions or record them)
-7. Profile is saved automatically
+4. **Optional**: Enable window tracking (region follows window when it moves)
+5. Capture the BEFORE state (how the region looks initially)
+6. Capture the AFTER state (what triggers the automation)
+7. Define actions using visual click capture or manual entry
+8. Profile is saved automatically
+
+**Window Tracking** allows your automation to follow a specific window even when it's moved to a different position or monitor. Just say "yes" when prompted during region selection! See [WINDOW_TRACKING.md](WINDOW_TRACKING.md) for details.
 
 ### Starting Monitoring
 
@@ -70,12 +75,16 @@ automator/
 │   ├── screen_monitor.py       # Screen capture and change detection
 │   ├── automation_macro.py     # Macro recording and playback
 │   ├── profile_manager.py      # Profile saving/loading
-│   └── region_selector.py      # GUI for region selection
+│   ├── region_selector.py      # GUI for region selection
+│   └── window_tracker.py       # Window tracking (macOS Quartz)
 ├── profiles/                   # Saved automation profiles
-├── screenshots/                # Temporary screenshots
+├── previews/                   # BEFORE/AFTER state images
+├── monitoring_snapshots/       # Live comparison images
 ├── requirements.txt
 ├── run.sh
-└── README.md
+├── README.md
+├── WINDOW_TRACKING.md          # Window tracking documentation
+└── ACTION_TYPES.md             # Action types reference
 ```
 
 ## Safety Features
@@ -95,7 +104,8 @@ automator/
 ## Technical Details
 
 - **PyAutoGUI**: Mouse/keyboard control
-- **Pillow**: Image processing
+- **Pillow**: Image processing and screen capture
 - **OpenCV**: Template matching for change detection
-- **PyQt5**: Region selection GUI
-- **pynput**: Alternative input control
+- **PyQt5**: Region selection GUI and visual overlays
+- **Quartz (pyobjc)**: macOS window tracking and detection
+- **pynput**: Alternative input control (macro recording disabled on macOS)
