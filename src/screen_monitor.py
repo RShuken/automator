@@ -93,6 +93,22 @@ class ScreenRegion:
                     print(f"\n📐 Window resized! Scaling region proportionally:")
                     print(f"   Window: {self.original_window_width}x{self.original_window_height} → {window_width}x{window_height}")
                     print(f"   Region: {old_width}x{old_height} → {self.width}x{self.height}")
+
+                    # CRITICAL: Resize the stored target and initial images to match new size
+                    if self.target_image is not None:
+                        from PIL import Image as PILImage
+                        import cv2
+                        # Resize target image to new region dimensions
+                        self.target_image = cv2.resize(self.target_image, (self.width, self.height))
+                        print(f"   Resized target image to match new region size")
+
+                    if self.initial_image is not None:
+                        from PIL import Image as PILImage
+                        import cv2
+                        # Resize initial image to new region dimensions
+                        self.initial_image = cv2.resize(self.initial_image, (self.width, self.height))
+                        print(f"   Resized initial image to match new region size")
+
                     self._last_scaled_size = (window_width, window_height)
             else:
                 # Window same size or no percentage data - use pixel offsets

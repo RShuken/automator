@@ -30,9 +30,17 @@ class RegionSelector(QWidget):
         # Set higher opacity to make it more visible
         self.setWindowOpacity(0.7)
 
-        # Make fullscreen
-        screen = QApplication.primaryScreen().geometry()
-        self.setGeometry(screen)
+        # Make fullscreen across ALL screens (multi-monitor support)
+        from PyQt5.QtWidgets import QDesktopWidget
+        desktop = QDesktopWidget()
+
+        # Get virtual desktop geometry (covers all monitors)
+        virtual_geometry = desktop.geometry()
+        self.setGeometry(virtual_geometry)
+
+        # Also store individual screen geometries for reference
+        self.screen_count = desktop.screenCount()
+        print(f"   Detected {self.screen_count} monitor(s)")
 
         # Ensure window is activated and raised
         self.activateWindow()
@@ -261,9 +269,13 @@ class ClickCapture(QWidget):
         # Set opacity
         self.setWindowOpacity(0.7)
 
-        # Make fullscreen
-        screen = QApplication.primaryScreen().geometry()
-        self.setGeometry(screen)
+        # Make fullscreen across ALL screens (multi-monitor support)
+        from PyQt5.QtWidgets import QDesktopWidget
+        desktop = QDesktopWidget()
+
+        # Get virtual desktop geometry (covers all monitors)
+        virtual_geometry = desktop.geometry()
+        self.setGeometry(virtual_geometry)
 
         # Ensure window is activated and raised
         self.activateWindow()
