@@ -89,22 +89,24 @@ class WindowTracker:
         )
 
         for window in window_list:
-            # Skip windows without bounds or names
+            # Skip windows without bounds
             if self.kCGWindowBounds not in window:
                 continue
 
-            # Skip windows at layer 0 (usually system UI elements)
-            layer = window.get(self.kCGWindowLayer, 0)
-            if layer == 0:
+            bounds = window[self.kCGWindowBounds]
+
+            # Skip tiny windows (likely system UI elements)
+            width = int(bounds.get('Width', 0))
+            height = int(bounds.get('Height', 0))
+            if width < 50 or height < 50:
                 continue
 
-            bounds = window[self.kCGWindowBounds]
             app_name = window.get(self.kCGWindowOwnerName, "Unknown")
             window_title = window.get(self.kCGWindowName, "")
             window_id = window.get(self.kCGWindowNumber, 0)
 
-            # Skip windows from our own app and system processes
-            if app_name in ["Python", "python3", "WindowServer", "Dock"]:
+            # Skip windows from our own Python process
+            if app_name in ["Python", "python3"]:
                 continue
 
             win_info = WindowInfo(
@@ -113,8 +115,8 @@ class WindowTracker:
                 window_id=window_id,
                 x=int(bounds['X']),
                 y=int(bounds['Y']),
-                width=int(bounds['Width']),
-                height=int(bounds['Height'])
+                width=width,
+                height=height
             )
             windows.append(win_info)
 
@@ -198,7 +200,7 @@ def detect_window_at_region(x: int, y: int, width: int, height: int) -> Optional
 
 def select_window_interactively() -> Optional[WindowInfo]:
     """
-    Show list of windows and let user select one to track
+    Show list of windows with visual highlighting and let user select one
     Returns: WindowInfo or None if cancelled
     """
     tracker = WindowTracker()
@@ -209,72 +211,121 @@ def select_window_interactively() -> Optional[WindowInfo]:
         print("Make sure you have some application windows open.")
         return None
 
-    # Group windows by application
-    apps = {}
-    for window in windows:
-        app = window.app_name
-        if app not in apps:
-            apps[app] = []
-        apps[app].append(window)
+    # Filter out only critical system apps - be more permissive
+    system_apps = ["Window Server", "Dock", "SystemUIServer"]
+    meaningful_windows = [w for w in windows if w.app_name not in system_apps]
 
-    # Filter out system apps and apps with no meaningful windows
-    system_apps = ["Window Server", "Control Center", "Hidden Bar", "Dock", "SystemUIServer"]
-    apps = {app: wins for app, wins in apps.items() if app not in system_apps}
-
-    if not apps:
+    if not meaningful_windows:
         print("\n❌ No trackable windows found!")
         return None
+
+    # Sort by app name, then by position (top to bottom, left to right)
+    meaningful_windows.sort(key=lambda w: (w.app_name, w.y, w.x))
 
     print("\n" + "="*70)
     print("SELECT WINDOW TO TRACK")
     print("="*70)
-    print("Choose which application window you want to monitor:")
+    print("Each window will be HIGHLIGHTED when you type its number.")
+    print("This helps you see which window is which!")
     print()
 
-    # Show simplified list of applications
-    app_list = sorted(apps.keys())
-    for i, app in enumerate(app_list, 1):
-        window_count = len(apps[app])
-        sample_window = apps[app][0]
-        print(f"{i}. {app}")
-        if sample_window.window_title and sample_window.window_title != app:
-            print(f"   Title: {sample_window.window_title[:60]}")
-        if window_count > 1:
-            print(f"   ({window_count} windows)")
+    # Show all windows with useful information
+    for i, window in enumerate(meaningful_windows, 1):
+        print(f"{i}. {window.app_name}")
+        if window.window_title:
+            title_display = window.window_title[:50] + "..." if len(window.window_title) > 50 else window.window_title
+            print(f"   Title: {title_display}")
+        print(f"   Position: ({window.x}, {window.y}), Size: {window.width}x{window.height}")
         print()
 
-    print(f"{len(app_list) + 1}. Cancel (no window tracking)")
+    print(f"{len(meaningful_windows) + 1}. Cancel (no window tracking)")
+    print()
+    print("TIP: Type a number to highlight that window, then press Enter to select it.")
     print()
 
-    # Get user choice
+    # Import for window highlighting
+    try:
+        from PyQt5.QtWidgets import QApplication, QWidget
+        from PyQt5.QtCore import Qt, QTimer
+        from PyQt5.QtGui import QPainter, QPen, QColor
+        has_qt = True
+    except ImportError:
+        has_qt = False
+        print("⚠️  Visual highlighting not available (PyQt5 not found)")
+
+    class WindowHighlighter(QWidget):
+        """Full-screen overlay that highlights a specific window"""
+        def __init__(self, window_bounds):
+            super().__init__()
+            self.window_bounds = window_bounds  # (x, y, width, height)
+            self.init_ui()
+
+        def init_ui(self):
+            # Make fullscreen transparent overlay
+            self.setWindowFlags(
+                Qt.FramelessWindowHint |
+                Qt.WindowStaysOnTopHint |
+                Qt.Tool
+            )
+            self.setAttribute(Qt.WA_TranslucentBackground)
+            self.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+            # Get screen geometry
+            from PyQt5.QtWidgets import QDesktopWidget
+            screen = QDesktopWidget().screenGeometry()
+            self.setGeometry(screen)
+
+        def paintEvent(self, event):
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.Antialiasing)
+
+            # Draw thick red border around the target window
+            x, y, w, h = self.window_bounds
+            pen = QPen(QColor(255, 0, 0), 8)  # Thick red line
+            painter.setPen(pen)
+            painter.drawRect(x, y, w, h)
+
+            # Draw semi-transparent red overlay
+            painter.fillRect(x, y, w, h, QColor(255, 0, 0, 30))
+
+    def highlight_window(window: WindowInfo, duration_ms: int = 1500):
+        """Show visual highlight around window"""
+        if not has_qt:
+            return
+
+        app = QApplication.instance()
+        if app is None:
+            app = QApplication([])
+
+        highlighter = WindowHighlighter((window.x, window.y, window.width, window.height))
+        highlighter.show()
+
+        # Auto-close after duration
+        QTimer.singleShot(duration_ms, highlighter.close)
+        QTimer.singleShot(duration_ms, app.quit)
+
+        app.exec_()
+
+    # Get user choice with preview
     while True:
-        choice = input(f"Select window (1-{len(app_list) + 1}): ").strip()
+        choice = input(f"Select window (1-{len(meaningful_windows) + 1}): ").strip()
+
         try:
             idx = int(choice)
-            if idx == len(app_list) + 1:
+
+            if idx == len(meaningful_windows) + 1:
                 return None  # User cancelled
-            if 1 <= idx <= len(app_list):
-                selected_app = app_list[idx - 1]
-                selected_windows = apps[selected_app]
 
-                # If multiple windows for this app, let user choose
-                if len(selected_windows) > 1:
-                    print()
-                    print(f"Multiple {selected_app} windows found:")
-                    for i, win in enumerate(selected_windows, 1):
-                        print(f"  {i}. {win.window_title or '(Untitled)'}")
-                        print(f"     Position: ({win.x}, {win.y}), Size: {win.width}x{win.height}")
-                        print()
+            if 1 <= idx <= len(meaningful_windows):
+                selected_window = meaningful_windows[idx - 1]
 
-                    win_choice = input(f"Select which window (1-{len(selected_windows)}): ").strip()
-                    win_idx = int(win_choice)
-                    if 1 <= win_idx <= len(selected_windows):
-                        selected_window = selected_windows[win_idx - 1]
-                    else:
-                        print("Invalid choice. Try again.")
-                        continue
-                else:
-                    selected_window = selected_windows[0]
+                # Show visual highlight
+                if has_qt:
+                    print(f"\n🔴 Highlighting window #{idx} - {selected_window.app_name}...")
+                    print("(Window will flash with red border for 1.5 seconds)")
+                    import time
+                    time.sleep(0.5)
+                    highlight_window(selected_window, 1500)
 
                 # Confirm selection
                 print()
@@ -287,7 +338,13 @@ def select_window_interactively() -> Optional[WindowInfo]:
                 print("="*70)
                 print()
 
-                return selected_window
+                confirm = input("Is this the correct window? (y/n): ").strip().lower()
+                if confirm == 'y':
+                    return selected_window
+                else:
+                    print("\nOk, choose a different window:")
+                    print()
+                    continue
 
         except (ValueError, IndexError):
             pass
