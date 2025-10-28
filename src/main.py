@@ -293,6 +293,20 @@ class Automator:
         print(f"✓ Save snapshots: {'ON' if save_snapshots else 'OFF'}")
         print(f"✓ Trigger threshold: {threshold*100:.0f}%")
 
+        # Validate profile has captured states
+        if not selected_profile.region:
+            print("\n❌ ERROR: Profile has no region!")
+            return
+
+        if selected_profile.region.initial_image is None or selected_profile.region.target_image is None:
+            print("\n❌ ERROR: Profile is missing captured states!")
+            print("This usually happens when:")
+            print("  • Profile was created but states weren't captured")
+            print("  • Image files in previews/ folder were deleted")
+            print()
+            print("Solution: Create a new profile with option 1")
+            return
+
         # Set up monitoring
         for profile in enabled_profiles:
             if profile.region:

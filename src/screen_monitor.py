@@ -136,6 +136,11 @@ class ScreenRegion:
         """Create a side-by-side comparison image with diff highlight"""
         import os
 
+        # Validate inputs
+        if current is None or target is None:
+            print(f"Warning: Cannot create comparison image - missing images")
+            return None
+
         # Convert RGBA to RGB if needed
         if current.shape[2] == 4:
             current = current[:, :, :3]
@@ -184,7 +189,7 @@ class ScreenRegion:
 
     def to_dict(self):
         """Convert region to dictionary for saving"""
-        return {
+        data = {
             'name': self.name,
             'x': self.x,
             'y': self.y,
@@ -192,16 +197,44 @@ class ScreenRegion:
             'height': self.height
         }
 
+        # Save image paths if images exist
+        if self.initial_image is not None:
+            data['initial_image_path'] = f"previews/{self.name.replace(' ', '_')}_before.png"
+        if self.target_image is not None:
+            data['target_image_path'] = f"previews/{self.name.replace(' ', '_')}_after.png"
+
+        return data
+
     @classmethod
     def from_dict(cls, data):
         """Create region from dictionary"""
-        return cls(
+        region = cls(
             x=data['x'],
             y=data['y'],
             width=data['width'],
             height=data['height'],
             name=data['name']
         )
+
+        # Load images if paths are provided
+        import os
+        if 'initial_image_path' in data:
+            initial_path = data['initial_image_path']
+            if os.path.exists(initial_path):
+                img = Image.open(initial_path)
+                region.initial_image = np.array(img)
+            else:
+                print(f"Warning: Initial image not found: {initial_path}")
+
+        if 'target_image_path' in data:
+            target_path = data['target_image_path']
+            if os.path.exists(target_path):
+                img = Image.open(target_path)
+                region.target_image = np.array(img)
+            else:
+                print(f"Warning: Target image not found: {target_path}")
+
+        return region
 
 
 class ScreenMonitor:
