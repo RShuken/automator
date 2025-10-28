@@ -358,9 +358,28 @@ class Automator:
                 status = "✓ MATCH!" if similarity >= threshold else "  checking"
                 print(f"[{timestamp}] Similarity: {similarity*100:5.1f}% (need {threshold*100:.0f}%) {status}", flush=True)
 
-                # Save snapshots if requested
+                # Save snapshots if requested (use the SAME current image we just captured)
                 if save_snapshots:
-                    profile.region.check_for_change(threshold=threshold, debug=False, save_snapshots=True)
+                    import os
+                    import glob
+                    os.makedirs("monitoring_snapshots", exist_ok=True)
+
+                    # Delete old images
+                    for old_file in glob.glob("monitoring_snapshots/current_*.png") + glob.glob("monitoring_snapshots/comparison_*.png"):
+                        try:
+                            os.remove(old_file)
+                        except:
+                            pass
+
+                    # Save current image
+                    from PIL import Image
+                    ts = time.strftime('%Y%m%d_%H%M%S')
+                    current_path = f"monitoring_snapshots/current_{ts}.png"
+                    Image.fromarray(current).save(current_path)
+
+                    # Save comparison image
+                    comparison_path = f"monitoring_snapshots/comparison_{ts}.png"
+                    profile.region._create_comparison_image(current, profile.region.target_image, similarity, comparison_path)
 
                 # Check if target state is detected
                 if similarity >= threshold:
