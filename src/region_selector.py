@@ -11,8 +11,9 @@ from PyQt5.QtGui import QPainter, QColor, QPen, QFont
 class RegionSelector(QWidget):
     """Full-screen overlay for selecting screen regions"""
 
-    def __init__(self):
+    def __init__(self, target_window=None):
         super().__init__()
+        self.target_window = target_window  # WindowInfo object
         self.rubberband = None
         self.origin = QPoint()
         self.selected_rect = None
@@ -30,17 +31,40 @@ class RegionSelector(QWidget):
         # Set higher opacity to make it more visible
         self.setWindowOpacity(0.7)
 
-        # Make fullscreen across ALL screens (multi-monitor support)
+        # Get all screen geometries
         from PyQt5.QtWidgets import QDesktopWidget
         desktop = QDesktopWidget()
-
-        # Get virtual desktop geometry (covers all monitors)
-        virtual_geometry = desktop.geometry()
-        self.setGeometry(virtual_geometry)
-
-        # Also store individual screen geometries for reference
         self.screen_count = desktop.screenCount()
-        print(f"   Detected {self.screen_count} monitor(s)")
+
+        if self.target_window:
+            # Find which screen the target window is on
+            target_screen = None
+            window_center_x = self.target_window.x + self.target_window.width // 2
+            window_center_y = self.target_window.y + self.target_window.height // 2
+
+            for i in range(self.screen_count):
+                screen_geom = desktop.screenGeometry(i)
+                if (screen_geom.x() <= window_center_x < screen_geom.x() + screen_geom.width() and
+                    screen_geom.y() <= window_center_y < screen_geom.y() + screen_geom.height()):
+                    target_screen = i
+                    break
+
+            if target_screen is not None:
+                # Show overlay on the screen containing the window
+                screen_geom = desktop.screenGeometry(target_screen)
+                self.setGeometry(screen_geom)
+                print(f"   Target window on monitor {target_screen + 1}")
+                print(f"   Overlay positioned at: ({screen_geom.x()}, {screen_geom.y()}), size: {screen_geom.width()}x{screen_geom.height()}")
+            else:
+                # Fallback: cover all screens
+                print(f"   Could not determine window screen, covering all {self.screen_count} monitor(s)")
+                virtual_geometry = desktop.geometry()
+                self.setGeometry(virtual_geometry)
+        else:
+            # No target window: cover all screens
+            print(f"   Covering all {self.screen_count} monitor(s)")
+            virtual_geometry = desktop.geometry()
+            self.setGeometry(virtual_geometry)
 
         # Ensure window is activated and raised
         self.activateWindow()
@@ -221,9 +245,10 @@ class RegionSelector(QWidget):
         return None
 
 
-def select_region():
+def select_region(target_window=None):
     """
     Display region selector and return selected coordinates
+    target_window: Optional WindowInfo object to position overlay on correct monitor
     Returns: dict with x, y, width, height or None if cancelled
     """
     print("Initializing region selector...")
@@ -234,7 +259,7 @@ def select_region():
         app.setQuitOnLastWindowClosed(True)
 
     print("Creating selector window...")
-    selector = RegionSelector()
+    selector = RegionSelector(target_window=target_window)
 
     print("Showing selector window...")
     selector.show()

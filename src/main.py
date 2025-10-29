@@ -91,7 +91,8 @@ class Automator:
         print("\nPreparing overlay in 3 seconds...")
         time.sleep(3)  # Give user time to read
 
-        region_coords = select_region()
+        # Pass window info to region selector so it appears on correct monitor
+        region_coords = select_region(target_window=window_info if use_window_tracking else None)
 
         if not region_coords:
             print("\nRegion selection cancelled")
