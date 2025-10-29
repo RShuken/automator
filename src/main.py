@@ -480,6 +480,13 @@ class Automator:
 
                 # ALWAYS capture current state and compare
                 current = profile.region.capture()
+
+                # Check if capture failed (e.g., window off-screen)
+                if current is None:
+                    # Skip this iteration - window might be off-screen
+                    time.sleep(0.5)
+                    continue
+
                 similarity = profile.region.compare_images(current, profile.region.target_image)
 
                 # ALWAYS show comparison result (not just in debug mode)

@@ -55,8 +55,20 @@ class ScreenRegion:
             self._update_position_from_window()
 
         bbox = (self.x, self.y, self.x + self.width, self.y + self.height)
-        screenshot = ImageGrab.grab(bbox=bbox)
-        return np.array(screenshot)
+
+        try:
+            screenshot = ImageGrab.grab(bbox=bbox)
+            return np.array(screenshot)
+        except (OSError, ValueError, Exception) as e:
+            # Region is off-screen or invalid
+            # This can happen when window is dragged outside display bounds
+            if "does not intersect any displays" in str(e) or "cannot identify image" in str(e):
+                # Silently skip - this is expected when window is off-screen
+                return None
+            else:
+                # Unexpected error - show warning
+                print(f"\n⚠️  Warning: Could not capture region: {e}")
+                return None
 
     def _update_position_from_window(self):
         """Update absolute coordinates and size based on current window position and scale"""
