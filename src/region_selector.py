@@ -234,11 +234,17 @@ class RegionSelector(QWidget):
         QApplication.quit()
 
     def get_selection(self):
-        """Get the selected region coordinates"""
+        """Get the selected region coordinates (in absolute screen coordinates)"""
         if self.confirmed and self.selected_rect:
+            # Get the overlay's position on screen
+            overlay_pos = self.geometry()
+            overlay_x = overlay_pos.x()
+            overlay_y = overlay_pos.y()
+
+            # Convert local coordinates to absolute screen coordinates
             return {
-                'x': self.selected_rect.x(),
-                'y': self.selected_rect.y(),
+                'x': self.selected_rect.x() + overlay_x,
+                'y': self.selected_rect.y() + overlay_y,
                 'width': self.selected_rect.width(),
                 'height': self.selected_rect.height()
             }
@@ -390,11 +396,17 @@ class ClickCapture(QWidget):
         QApplication.quit()
 
     def get_coordinates(self):
-        """Get the clicked coordinates"""
+        """Get the clicked coordinates (in absolute screen coordinates)"""
         if self.confirmed and self.clicked_point:
+            # Get the overlay's position on screen
+            overlay_pos = self.geometry()
+            overlay_x = overlay_pos.x()
+            overlay_y = overlay_pos.y()
+
+            # Convert local coordinates to absolute screen coordinates
             return {
-                'x': self.clicked_point.x(),
-                'y': self.clicked_point.y()
+                'x': self.clicked_point.x() + overlay_x,
+                'y': self.clicked_point.y() + overlay_y
             }
         return None
 
